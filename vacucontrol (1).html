@@ -1,0 +1,1324 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>VacuControl</title>
+<style>
+  :root {
+    --bg: #0c0c10;
+    --card: #16161e;
+    --accent: #ff2d55;
+    --text: #f5f5f7;
+    --muted: #8e8e93;
+    --border: #2c2c36;
+    --success: #30d158;
+    --danger: #ff453a;
+  }
+  [data-theme="light"] {
+    --bg: #f5f5f7;
+    --card: #ffffff;
+    --accent: #ff2d55;
+    --text: #1c1c1e;
+    --muted: #6e6e73;
+    --border: #d1d1d6;
+    --success: #30d158;
+    --danger: #ff3b30;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: system-ui, -apple-system, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    padding: 12px;
+    max-width: 520px;
+    margin: 0 auto;
+    min-height: 100vh;
+  }
+  h1 { text-align: center; font-size: 1.45rem; margin-bottom: 2px; }
+  .sub { text-align: center; color: var(--muted); font-size: 0.82rem; margin-bottom: 14px; }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 14px;
+    margin-bottom: 12px;
+  }
+  label { display: block; font-size: 0.78rem; color: var(--muted); margin-bottom: 6px; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  button {
+    background: var(--accent);
+    color: white;
+    border: none;
+    padding: 16px 10px;
+    border-radius: 10px;
+    font-weight: 600;
+    font-size: 0.9rem;
+    width: 100%;
+  }
+  button.secondary { background: #2c2c38; }
+  button.danger { background: var(--danger); }
+  button.preset-active {
+    box-shadow: 0 0 0 3px white;
+    filter: brightness(0.85);
+  }
+  .status-box {
+    background: #111116;
+    border-radius: 12px;
+    padding: 14px;
+    text-align: center;
+    margin-bottom: 12px;
+  }
+  .status-box .title { font-weight: 700; color: var(--accent); font-size: 1.05rem; }
+  .status-box .detail { color: var(--muted); font-size: 0.85rem; margin-top: 4px; }
+  .progress {
+    height: 6px;
+    background: #2c2c36;
+    border-radius: 3px;
+    margin-top: 10px;
+    overflow: hidden;
+  }
+  .progress > div {
+    height: 100%;
+    background: var(--accent);
+    width: 0%;
+    transition: width 0.3s;
+  }
+  .note { font-size: 0.75rem; color: var(--muted); text-align: center; margin-top: 8px; }
+</style>
+</head>
+<body>
+<h1>VacuControl</h1>
+<p class="sub">15-minute unique sessions · Milking · Edging · Chaos · Jitter · POT · Special</p>
+
+<div class="status-box" id="statusBox" style="display:none;">
+  <div class="title" id="runTitle">Idle</div>
+  <div class="detail" id="runDetail">—</div>
+  <div class="progress"><div id="progressBar"></div></div>
+  <button id="stopBtn" class="danger" style="margin-top:12px;">STOP</button>
+</div>
+
+<div class="card" style="display:flex;justify-content:space-between;align-items:center;padding:10px 14px;">
+  <span style="font-size:0.85rem;">Theme</span>
+  <button id="themeToggle" class="secondary" style="width:auto;padding:8px 16px;">Light</button>
+</div>
+
+<div class="card">
+  <label>Intensity: <span id="intensityLabel">Normal</span></label>
+  <input type="range" id="intensity" min="0.5" max="1.5" step="0.01" value="1" style="width:100%;">
+
+<div class="card">
+  <label>Edge Frequency: <span id="edgeFreqLabel">Normal</span></label>
+  <input type="range" id="edgeFrequency" min="0" max="100" step="1" value="50" style="width:100%;">
+  <div class="note">How often dead stops happen. Higher = more edges. 0 = use normal Dead Stop Frequency instead.</div>
+</div>
+
+<div class="card">
+  <label>Dead Stop Frequency: <span id="deadStopLabel">Normal</span></label>
+  <input type="range" id="deadStopFreq" min="0" max="100" step="1" value="18" style="width:100%;">
+  <div class="note">How often dead stops / edge denials happen (0 = almost never, 100 = very frequent)</div>
+</div>
+</div>
+
+<div class="card">
+  <label>Session Personality</label>
+  <div class="grid" id="personalityGrid">
+    <button class="secondary personality-btn" data-personality="teasing">Teasing</button>
+    <button class="secondary personality-btn" data-personality="cruel">Cruel</button>
+    <button class="secondary personality-btn" data-personality="unpredictable">Unpredictable</button>
+    <button class="secondary personality-btn" data-personality="gentle">Gentle Dom</button>
+  </div>
+</div>
+
+<div class="card" style="display:flex;justify-content:space-between;align-items:center;padding:10px 14px;">
+  <span style="font-size:0.85rem;">Auto Denial</span>
+  <button id="autoDenialToggle" class="secondary" style="width:auto;padding:8px 16px;">Off</button>
+</div>
+
+<div class="card" style="display:flex;justify-content:space-between;align-items:center;padding:10px 14px;">
+  <span style="font-size:0.85rem;">Hide STOP Button</span>
+  <button id="hideStopToggle" class="secondary" style="width:auto;padding:8px 16px;">Off</button>
+</div>
+
+<div class="card" style="display:flex;justify-content:space-between;align-items:center;padding:10px 14px;">
+  <span style="font-size:0.85rem;">Smart Denial Timing</span>
+  <button id="smartDenialToggle" class="secondary" style="width:auto;padding:8px 16px;">Off</button>
+</div>
+
+<div class="card" style="display:flex;justify-content:space-between;align-items:center;padding:10px 14px;">
+  <span style="font-size:0.85rem;">Pattern Awareness</span>
+  <button id="patternAwarenessToggle" class="secondary" style="width:auto;padding:8px 16px;">Off</button>
+</div>
+
+<div class="card" style="padding:10px 14px;">
+  <div style="display:flex;justify-content:space-between;align-items:center;">
+    <span style="font-size:0.85rem;font-weight:600;">Auto-Director Mode</span>
+    <button id="autoDirectorToggle" class="secondary" style="width:auto;padding:8px 16px;">Off</button>
+  </div>
+  <div id="autoDirectorNote" class="note" style="margin-top:6px;">Off — runs locally in your browser (never sleeps) and actively switches presets, ramps sliders, flips toggles &amp; moods</div>
+</div>
+
+<div class="card">
+  <label>Denial Budget: <span id="denialBudgetLabel">8</span></label>
+  <input type="range" id="denialBudget" min="0" max="20" step="1" value="8" style="width:100%;">
+  <div class="note">How many smart/auto denials to space across the session (0 = off)</div>
+</div>
+
+<div class="card" id="favoritesCard" style="display:none;">
+  <label>Favorites / Quick Start</label>
+  <div class="grid" id="favorites"></div>
+</div>
+
+<div class="card">
+  <label>VacuGlide2 Token</label>
+  <input type="password" id="vacuToken" placeholder="Paste your VacuGlide2 token" style="width:100%;background:#111116;border:1px solid var(--border);color:var(--text);padding:12px;border-radius:10px;margin-bottom:8px;">
+  <button id="saveToken" class="secondary">Save Token</button>
+</div>
+<div class="card" id="botControlCard">
+  <label>Bot / Partner Control</label>
+  <div id="controlStatus" style="font-size:0.85rem;color:var(--muted);margin-bottom:8px;">Not sharing</div>
+  <button id="generateLinkBtn" class="secondary">Generate Control Link</button>
+  <input type="text" id="controlLink" readonly style="width:100%;background:#111116;border:1px solid var(--border);color:var(--text);padding:10px;border-radius:8px;margin-top:8px;display:none;font-size:0.75rem;">
+  <div class="note">Send this link to any Grok Bot. They open it and control this session (presets, intensity, stop, etc.). You never have to send anything yourself.</div>
+</div>
+
+
+<div class="card">
+  <label>Milking Presets</label>
+  <div class="grid" id="milking"></div>
+</div>
+<div class="card">
+  <label>Edging Presets</label>
+  <div class="grid" id="edging"></div>
+</div>
+<div class="card">
+  <label>Chaotic Patterns</label>
+  <div class="grid" id="chaotic"></div>
+</div>
+<div class="card">
+  <label>Randomized Jitters</label>
+  <div class="grid" id="jitter"></div>
+</div>
+<div class="card">
+  <label>Post Orgasm Torture</label>
+  <div class="grid" id="pot"></div>
+</div>
+<div class="card">
+  <label>Special Combined</label>
+  <div class="grid" id="special"></div>
+</div>
+
+<p class="note">Patterns are generated uniquely each run. Real device control is active when a token is saved and the VacuGlide is online.</p>
+
+<script>
+const $ = id => document.getElementById(id);
+let abort = null;
+let running = false;
+const DURATION = 15 * 60 * 1000; // 15 minutes
+
+// Load saved token
+const savedToken = localStorage.getItem("vacuToken");
+if (savedToken) $("vacuToken").value = savedToken;
+
+$("saveToken").onclick = async () => {
+  const token = $("vacuToken").value.trim();
+  if (token) {
+    localStorage.setItem("vacuToken", token);
+    const cluster = await discoverCluster();
+    if (cluster) {
+      alert("Token saved. Device found and ready.");
+    } else {
+      alert("Token saved, but device not found. Make sure VacuGlide is online (hold mode button ~2.5s).");
+    }
+  }
+};
+
+// === Real VacuGlide API ===
+let deviceCluster = null;
+let lastSentSpeed = null;
+
+async function discoverCluster() {
+  const token = localStorage.getItem("vacuToken");
+  if (!token) return null;
+  try {
+    const res = await fetch("https://latency.autoblowapi.com/vacuglide/connected", {
+      headers: { "x-device-token": token }
+    });
+    if (!res.ok) return null;
+    const data = await res.json();
+    if (data.connected && data.cluster) {
+      deviceCluster = data.cluster.startsWith("http") ? data.cluster : "https://" + data.cluster;
+      return deviceCluster;
+    }
+  } catch (e) {
+    console.warn("Cluster discovery failed", e);
+  }
+  return null;
+}
+
+async function setDeviceSpeed(speed) {
+  const token = localStorage.getItem("vacuToken");
+  if (!token) return;
+  if (!deviceCluster) await discoverCluster();
+  if (!deviceCluster) {
+    console.warn("No cluster found — device may be offline");
+    return;
+  }
+  speed = Math.max(0, Math.min(100, Math.round(speed)));
+  if (speed === lastSentSpeed) return;
+  try {
+    const url = deviceCluster + "/vacuglide/target-speed";
+    const res = await fetch(url, {
+      method: "PUT",
+      headers: {
+        "Content-Type": "application/json",
+        "x-device-token": token
+      },
+      body: JSON.stringify({ targetSpeed: speed })
+    });
+    if (res.ok) lastSentSpeed = speed;
+    else console.warn("Speed set failed", res.status);
+  } catch (e) {
+    console.warn("Speed set error", e);
+  }
+}
+
+async function stopDevice() {
+  const token = localStorage.getItem("vacuToken");
+  if (!token || !deviceCluster) return;
+  try {
+    await fetch(deviceCluster + "/vacuglide/target-speed/stop", {
+      method: "PUT",
+      headers: { "x-device-token": token }
+    });
+    lastSentSpeed = 0;
+  } catch (e) {
+    console.warn("Stop failed", e);
+  }
+}
+
+
+// Theme
+const themeToggle = $("themeToggle");
+const savedTheme = localStorage.getItem("theme") || "dark";
+document.documentElement.setAttribute("data-theme", savedTheme);
+themeToggle.textContent = savedTheme === "dark" ? "Light" : "Dark";
+themeToggle.onclick = () => {
+  const current = document.documentElement.getAttribute("data-theme");
+  const next = current === "dark" ? "light" : "dark";
+  document.documentElement.setAttribute("data-theme", next);
+  localStorage.setItem("theme", next);
+  themeToggle.textContent = next === "dark" ? "Light" : "Dark";
+};
+
+// Session Personality
+let currentPersonality = localStorage.getItem("personality") || "unpredictable";
+function updatePersonalityUI() {
+  document.querySelectorAll(".personality-btn").forEach(btn => {
+    btn.classList.toggle("secondary", btn.dataset.personality !== currentPersonality);
+    if (btn.dataset.personality === currentPersonality) btn.style.background = "var(--accent)";
+    else btn.style.background = "";
+  });
+}
+document.querySelectorAll(".personality-btn").forEach(btn => {
+  btn.onclick = () => {
+    currentPersonality = btn.dataset.personality;
+    localStorage.setItem("personality", currentPersonality);
+    updatePersonalityUI();
+  };
+});
+updatePersonalityUI();
+
+// Auto Denial
+let autoDenial = localStorage.getItem("autoDenial") === "true";
+const autoDenialToggle = $("autoDenialToggle");
+function updateAutoDenialUI() {
+  autoDenialToggle.textContent = autoDenial ? "On" : "Off";
+  autoDenialToggle.style.background = autoDenial ? "var(--accent)" : "";
+}
+autoDenialToggle.onclick = () => {
+  autoDenial = !autoDenial;
+  localStorage.setItem("autoDenial", autoDenial);
+  updateAutoDenialUI();
+};
+updateAutoDenialUI();
+
+// Hide STOP
+let hideStop = localStorage.getItem("hideStop") === "true";
+const hideStopToggle = $("hideStopToggle");
+function updateHideStopUI() {
+  hideStopToggle.textContent = hideStop ? "On" : "Off";
+  hideStopToggle.style.background = hideStop ? "var(--accent)" : "";
+  const stopBtn = $("stopBtn");
+  if (stopBtn) stopBtn.style.display = hideStop ? "none" : "block";
+}
+hideStopToggle.onclick = () => {
+  hideStop = !hideStop;
+  localStorage.setItem("hideStop", hideStop);
+  updateHideStopUI();
+};
+updateHideStopUI();
+
+// Pattern Awareness
+let patternAwareness = localStorage.getItem("patternAwareness") === "true";
+const patternAwarenessToggle = $("patternAwarenessToggle");
+let recentPhases = [];
+function updatePatternAwarenessUI() {
+  patternAwarenessToggle.textContent = patternAwareness ? "On" : "Off";
+  patternAwarenessToggle.style.background = patternAwareness ? "var(--accent)" : "";
+}
+patternAwarenessToggle.onclick = () => {
+  patternAwareness = !patternAwareness;
+  localStorage.setItem("patternAwareness", patternAwareness);
+  updatePatternAwarenessUI();
+};
+updatePatternAwarenessUI();
+
+// Smart Denial Timing
+let smartDenial = localStorage.getItem("smartDenial") === "true";
+const smartDenialToggle = $("smartDenialToggle");
+function updateSmartDenialUI() {
+  smartDenialToggle.textContent = smartDenial ? "On" : "Off";
+  smartDenialToggle.style.background = smartDenial ? "var(--accent)" : "";
+}
+smartDenialToggle.onclick = () => {
+  smartDenial = !smartDenial;
+  localStorage.setItem("smartDenial", smartDenial);
+  updateSmartDenialUI();
+};
+updateSmartDenialUI();
+
+// Denial Budget
+let denialBudget = parseInt(localStorage.getItem("denialBudget") || "8");
+let denialsUsed = 0;
+$("denialBudget").value = denialBudget;
+$("denialBudgetLabel").textContent = denialBudget;
+$("denialBudget").oninput = () => {
+  denialBudget = parseInt($("denialBudget").value);
+  localStorage.setItem("denialBudget", denialBudget);
+  $("denialBudgetLabel").textContent = denialBudget;
+};
+
+let intensity = parseFloat(localStorage.getItem("intensity") || "1");
+$("intensity").value = intensity;
+$("intensityLabel").textContent = intensity < 0.8 ? "Gentle" : intensity > 1.2 ? "Intense" : "Normal";
+$("intensity").oninput = () => {
+  intensity = parseFloat($("intensity").value);
+  localStorage.setItem("intensity", intensity);
+  $("intensityLabel").textContent = intensity < 0.8 ? "Gentle" : intensity > 1.2 ? "Intense" : "Normal";
+};
+
+// Dead Stop Frequency
+let deadStopFreq = parseInt(localStorage.getItem("deadStopFreq") || "18");
+const deadStopSlider = $("deadStopFreq");
+if (deadStopSlider) {
+  deadStopSlider.value = deadStopFreq;
+  function updateDeadStopLabel() {
+    const v = deadStopFreq;
+    $("deadStopLabel").textContent = v < 10 ? "Rare" : v > 40 ? "Frequent" : "Normal";
+  }
+  updateDeadStopLabel();
+  deadStopSlider.oninput = () => {
+    deadStopFreq = parseInt(deadStopSlider.value);
+    localStorage.setItem("deadStopFreq", deadStopFreq);
+    updateDeadStopLabel();
+  };
+}
+
+
+// Edge Frequency
+let edgeFrequency = parseInt(localStorage.getItem("edgeFrequency") || "50");
+$("edgeFrequency").value = edgeFrequency;
+function updateEdgeFreqLabel() {
+  const v = edgeFrequency;
+  $("edgeFreqLabel").textContent = v === 0 ? "Default" : v < 30 ? "Rare" : v > 70 ? "Frequent" : "Normal";
+}
+updateEdgeFreqLabel();
+$("edgeFrequency").oninput = () => {
+  edgeFrequency = parseInt($("edgeFrequency").value);
+  localStorage.setItem("edgeFrequency", edgeFrequency);
+  updateEdgeFreqLabel();
+};
+
+
+// Favorites
+let favorites = JSON.parse(localStorage.getItem("favorites") || "[]");
+function saveFavorites() {
+  localStorage.setItem("favorites", JSON.stringify(favorites));
+  renderFavorites();
+}
+function renderFavorites() {
+  const container = $("favorites");
+  const card = $("favoritesCard");
+  container.innerHTML = "";
+  if (favorites.length === 0) {
+    card.style.display = "none";
+    return;
+  }
+  card.style.display = "block";
+  favorites.forEach(fav => {
+    const wrap = document.createElement("div");
+    wrap.style.display = "flex";
+    wrap.style.gap = "4px";
+    const btn = document.createElement("button");
+    btn.textContent = fav.name;
+    btn.style.flex = "1";
+    btn.onclick = () => startPattern(fav.cat, fav.name);
+    const star = document.createElement("button");
+    star.className = "secondary";
+    star.style.width = "40px";
+    star.style.padding = "0";
+    star.textContent = "★";
+    star.onclick = (e) => {
+      e.stopPropagation();
+      const idx = favorites.findIndex(f => f.name === fav.name);
+      if (idx >= 0) favorites.splice(idx, 1);
+      saveFavorites();
+    };
+    wrap.appendChild(btn);
+    wrap.appendChild(star);
+    container.appendChild(wrap);
+  });
+}
+renderFavorites();
+
+const categories = {
+  milking: [
+    "Slow Drain", "Classic Venus", "Deep Pull", "Tip Focus Milk", "Rolling Milk", "Finish Squeeze"
+  ],
+  edging: [
+    "Build & Deny", "Peak Tease", "Long Edge", "Variable Edge", "Close Calls", "Hold the Edge"
+  ],
+  chaotic: [
+    "Speed Chaos", "Dead Stop Chaos", "Range Chaos", "Burst Chaos", "Unpredictable", "Wild Mix"
+  ],
+  jitter: [
+    "Micro Jitter", "Nervous Shake", "Tip Jitter", "Random Twitch", "Loss of Control", "Fine Tremor"
+  ],
+  pot: [
+    "Sensitive Aftermath", "Short Cruel", "Overstim", "Gentle Torture", "Relentless", "Aftermath Pulse"
+  ],
+  special: [
+    "Full Journey"
+  ]
+};
+
+function renderButtons() {
+  Object.entries(categories).forEach(([cat, names]) => {
+    const container = $(cat);
+    names.forEach(name => {
+      const wrap = document.createElement("div");
+      wrap.style.display = "flex";
+      wrap.style.gap = "4px";
+      const btn = document.createElement("button");
+      btn.textContent = name;
+      btn.style.flex = "1";
+      btn.dataset.presetName = name;
+      btn.dataset.presetCat = cat;
+      btn.onclick = () => startPattern(cat, name);
+      const star = document.createElement("button");
+      star.className = "secondary";
+      star.style.width = "40px";
+      star.style.padding = "0";
+      star.dataset.presetName = name;
+      star.dataset.presetCat = cat;
+      star.textContent = favorites.some(f => f.name === name) ? "★" : "☆";
+      star.onclick = (e) => {
+        e.stopPropagation();
+        const idx = favorites.findIndex(f => f.name === name);
+        if (idx >= 0) favorites.splice(idx, 1);
+        else favorites.push({ cat, name });
+        saveFavorites();
+        star.textContent = favorites.some(f => f.name === name) ? "★" : "☆";
+      };
+      wrap.appendChild(btn);
+      wrap.appendChild(star);
+      container.appendChild(wrap);
+    });
+  });
+}
+renderButtons();
+
+function sleep(ms) {
+  return new Promise(resolve => {
+    const t = setTimeout(resolve, ms);
+    if (abort) abort.signal.addEventListener("abort", () => { clearTimeout(t); resolve(); });
+  });
+}
+
+function formatTime(ms) {
+  const totalSec = Math.max(0, Math.floor(ms / 1000));
+  const min = Math.floor(totalSec / 60);
+  const sec = totalSec % 60;
+  return min + ":" + sec.toString().padStart(2, "0");
+}
+function randInt(min, max) { return Math.floor(rand(min, max + 1)); }
+
+
+function highlightActivePreset(name) {
+  document.querySelectorAll("#milking button, #edging button, #chaotic button, #jitter button, #pot button, #special button, #favorites button").forEach(btn => {
+    btn.classList.remove("preset-active");
+    if (btn.textContent.trim() === name) btn.classList.add("preset-active");
+  });
+}
+async function startPattern(category, name) {
+  if (running) await stopAll(true);
+  abort = new AbortController();
+  running = true;
+  highlightActivePreset(name);
+  denialsUsed = 0;
+  $("statusBox").style.display = "block";
+  updateHideStopUI();
+  $("runTitle").textContent = name;
+  const start = Date.now();
+  const totalDuration = category === "special" ? 30 * DURATION : DURATION;
+
+  // Continuous progress updater
+  const progressTimer = setInterval(() => {
+    if (!running || abort.signal.aborted) {
+      clearInterval(progressTimer);
+      return;
+    }
+    const elapsed = Date.now() - start;
+    const pct = Math.min(100, (elapsed / totalDuration) * 100);
+    $("progressBar").style.width = pct + "%";
+    if (category !== "special") {
+      $("runDetail").textContent = ($("runDetail").textContent.split(" · ")[0] || "") + " · " + formatTime(totalDuration - elapsed) + " left";
+    }
+  }, 500);
+
+  if (category === "special") {
+    await runFullMarathon();
+    clearInterval(progressTimer);
+    return;
+  }
+
+  const steps = generateSteps(category, name);
+  for (const step of steps) {
+    if (abort.signal.aborted) break;
+    const elapsed = Date.now() - start;
+    if (elapsed >= DURATION) break;
+    $("runDetail").textContent = step.desc + " · " + formatTime(DURATION - elapsed) + " left";
+    if (typeof step.speed === "number") {
+      await setDeviceSpeed(step.speed * intensity);
+    }
+    await sleep(step.duration);
+  }
+
+  clearInterval(progressTimer);
+  if (aiOverrideTimer) clearInterval(aiOverrideTimer);
+  if (!abort.signal.aborted) {
+    $("runDetail").textContent = "Session complete";
+    $("progressBar").style.width = "100%";
+  }
+  running = false;
+}
+
+async function runFullMarathon() {
+  // Build list of every individual preset
+  const allPresets = [];
+  Object.entries(categories).forEach(([cat, names]) => {
+    if (cat === "special") return;
+    names.forEach(name => allPresets.push({ cat, name }));
+  });
+
+  const total = 30 * DURATION; // 450 minutes
+  const marathonStart = Date.now();
+  let remaining = total;
+
+  $("runTitle").textContent = "Full Journey · All 30 Mashed";
+
+  while (remaining > 3000 && !abort.signal.aborted) {
+    // Pick a completely random individual preset
+    const preset = allPresets[randInt(0, allPresets.length - 1)];
+    const step = generateStepForPreset(preset.cat, preset.name);
+    step.duration = Math.min(step.duration, remaining);
+
+    const totalElapsed = Date.now() - marathonStart;
+    $("runDetail").textContent = `${preset.name} · ${step.desc}`;
+    $("progressBar").style.width = Math.min(100, (totalElapsed / total) * 100) + "%";
+    if (typeof step.speed === "number") {
+      await setDeviceSpeed(step.speed * intensity);
+    }
+
+    await sleep(step.duration);
+    remaining -= step.duration;
+  }
+
+  if (!abort.signal.aborted) {
+    $("runTitle").textContent = "Full Journey";
+    $("runDetail").textContent = "Marathon complete";
+    $("progressBar").style.width = "100%";
+  }
+  running = false;
+}
+
+function generateStepForPreset(category, presetName) {
+  // Slightly bias the step description toward the specific preset name
+  const base = generateSingleStep(category);
+  base.desc = presetName + " · " + base.desc;
+  return base;
+}
+
+function generateSingleStep(category) {
+  if (category === "milking") return milkStep("", Math.random());
+  if (category === "edging") return edgeStep("", Math.random());
+  if (category === "chaotic") return chaosStep("", Math.random());
+  if (category === "jitter") return jitterStep("", Math.random());
+  if (category === "pot") return potStep("", Math.random());
+  return milkStep("", Math.random());
+}
+
+function generateSteps(category, name) {
+  const steps = [];
+  let remaining = DURATION;
+  const seed = Math.random();
+
+  while (remaining > 2000) {
+    let step;
+    if (category === "milking") step = milkStep(name, seed);
+    else if (category === "edging") step = edgeStep(name, seed);
+    else if (category === "chaotic") step = chaosStep(name, seed);
+    else if (category === "jitter") step = jitterStep(name, seed);
+    else if (category === "pot") step = potStep(name, seed);
+    else step = specialStep(seed);
+
+    // Personality bias
+    if (currentPersonality === "teasing" && Math.random() < 0.35) {
+      step = edgeStep(name, seed);
+    } else if (currentPersonality === "cruel" && Math.random() < 0.3) {
+      step = chaosStep(name, seed);
+    } else if (currentPersonality === "gentle" && Math.random() < 0.4) {
+      step = milkStep(name, seed);
+    }
+
+    // Pattern Awareness: avoid repeating recent phase types
+    if (patternAwareness && recentPhases.length > 0) {
+      const lastType = recentPhases[recentPhases.length - 1];
+      if (step.desc && step.desc.includes(lastType) && Math.random() < 0.6) {
+        // re-roll a different style
+        if (category === "milking") step = milkStep(name, seed);
+        else if (category === "edging") step = edgeStep(name, seed);
+        else step = chaosStep(name, seed);
+      }
+    }
+    if (step.desc) {
+      const type = step.desc.split(" ")[0];
+      recentPhases.push(type);
+      if (recentPhases.length > 4) recentPhases.shift();
+    }
+
+    // Smart Denial Timing + Denial Budget
+    const canDeny = denialBudget === 0 || denialsUsed < denialBudget;
+    if (canDeny && smartDenial && autoDenial && step.desc && (step.desc.includes("Build") || step.desc.includes("edge") || step.desc.includes("Holding")) && Math.random() < 0.45) {
+      step = { duration: rand(2500, 6000), desc: "Smart Denial · timed dead stop", speed: 0 };
+      denialsUsed++;
+    } else if (canDeny && autoDenial && step.desc && (step.desc.includes("high") || step.desc.includes("Burst") || step.desc.includes("edge")) && Math.random() < 0.25) {
+      step = { duration: rand(2000, 5000), desc: "Auto Denial · forced dead stop", speed: 0 };
+      denialsUsed++;
+    }
+
+    step.duration = Math.min(step.duration, remaining);
+    steps.push(step);
+    remaining -= step.duration;
+  }
+  return steps;
+}
+
+function milkStep(name, seed) {
+  const styles = [
+    { duration: rand(8000, 18000) * intensity, desc: "Slow deep milk · low-mid speed, mid range", speed: rand(25, 45) },
+    { duration: rand(6000, 14000) * intensity, desc: "Tip focused pull · tighter range", speed: rand(35, 60) },
+    { duration: rand(10000, 20000) * intensity, desc: "Rolling drain · varying depth", speed: rand(30, 55) },
+    { duration: rand(5000, 12000) * intensity, desc: "Gentle squeeze phase", speed: rand(20, 40) }
+  ];
+  return styles[randInt(0, styles.length - 1)];
+}
+
+function edgeStep(name, seed) {
+  // Edge Frequency increases chance of deny/slowdown steps
+  const denyBias = edgeFrequency > 0 ? (edgeFrequency / 100) : 0.25;
+  if (Math.random() < denyBias) {
+    return { duration: rand(3000, 8000), desc: "Edge deny · dead stop", speed: 0 };
+  }
+  const styles = [
+    { duration: rand(12000, 25000), desc: "Building toward edge", speed: rand(55, 80) },
+    { duration: rand(4000, 9000), desc: "Backing off · deny", speed: rand(10, 25) },
+    { duration: rand(8000, 16000), desc: "Holding close", speed: rand(40, 65) },
+    { duration: rand(3000, 7000), desc: "Sudden slowdown", speed: rand(5, 20) }
+  ];
+  return styles[randInt(0, styles.length - 1)];
+}
+
+function chaosStep(name, seed) {
+  // Edge Frequency overrides dead stop rate when > 0; 0 falls back to Dead Stop Frequency
+  const stopChance = (edgeFrequency > 0) ? (edgeFrequency / 100) : (deadStopFreq / 100);
+  if (Math.random() < stopChance) {
+    return { duration: rand(1500, 4500), desc: "Dead stop · edge deny", speed: 0 };
+  }
+  const styles = [
+    { duration: rand(2000, 6000), desc: "Burst high speed", speed: rand(70, 100) },
+    { duration: rand(3000, 8000), desc: "Erratic mid range", speed: rand(25, 60) },
+    { duration: rand(1500, 5000), desc: "Quick full strokes", speed: rand(50, 85) },
+    { duration: rand(4000, 10000), desc: "Unpredictable shift", speed: rand(15, 75) }
+  ];
+  return styles[randInt(0, styles.length - 1)];
+}
+
+function jitterStep(name, seed) {
+  const styles = [
+    { duration: rand(800, 2500), desc: "Micro jitter", speed: rand(15, 35) },
+    { duration: rand(1200, 3000), desc: "Nervous tip shake", speed: rand(20, 45) },
+    { duration: rand(600, 1800), desc: "Fine tremor", speed: rand(10, 30) },
+    { duration: rand(1500, 4000), desc: "Loss-of-control twitch", speed: rand(25, 55) }
+  ];
+  return styles[randInt(0, styles.length - 1)];
+}
+
+function potStep(name, seed) {
+  const styles = [
+    { duration: rand(5000, 12000), desc: "Short sensitive strokes", speed: rand(15, 40) },
+    { duration: rand(3000, 8000), desc: "Overstim pulse", speed: rand(40, 70) },
+    { duration: rand(6000, 14000), desc: "Gentle cruel aftermath", speed: rand(10, 30) },
+    { duration: rand(2000, 6000), desc: "Relentless short range", speed: rand(30, 55) }
+  ];
+  return styles[randInt(0, styles.length - 1)];
+}
+
+function specialStep(seed) {
+  const all = [milkStep, edgeStep, chaosStep, jitterStep, potStep];
+  const fn = all[randInt(0, all.length - 1)];
+  return fn("mixed", seed);
+}
+
+async function stopAll(keepAutoDirector = false) {
+  if (!keepAutoDirector && typeof stopAutoDirector === "function") stopAutoDirector(false);
+  if (abort) abort.abort();
+  running = false;
+  $("statusBox").style.display = "none";
+  $("progressBar").style.width = "0%";
+  document.querySelectorAll(".preset-active").forEach(btn => btn.classList.remove("preset-active"));
+  await stopDevice();
+}
+
+$("stopBtn").onclick = () => stopAll(false);
+// === Bot / Partner Control via ntfy.sh relay ===
+let roomId = null;
+const urlParams = new URLSearchParams(window.location.search);
+const controlRoom = urlParams.get('control') || urlParams.get('room');
+
+function generateRoomId() {
+  return 'vacu-' + Math.random().toString(36).slice(2, 10) + Math.random().toString(36).slice(2, 6);
+}
+
+function setupRelay() {
+  if (controlRoom) {
+    // Remote / controller mode
+    roomId = controlRoom;
+    setTimeout(wireForwarding, 200);
+    const statusEl = document.getElementById("controlStatus");
+    if (statusEl) statusEl.textContent = "Remote mode — connected via relay";
+    window.sendCommand = (cmd) => {
+      fetch("https://ntfy.sh/" + roomId, {
+        method: "POST",
+        body: JSON.stringify(cmd),
+        headers: { "Content-Type": "text/plain" }
+      }).catch(() => {});
+    };
+    return;
+  }
+
+  // Main / host mode
+  roomId = generateRoomId();
+  const link = window.location.href.split('?')[0] + '?control=' + roomId;
+  const linkEl = document.getElementById("controlLink");
+  const statusEl = document.getElementById("controlStatus");
+  if (linkEl) {
+    linkEl.value = link;
+    linkEl.style.display = "block";
+  }
+  if (statusEl) statusEl.textContent = "Ready — link generated. Send it to a bot.";
+  const btn = document.getElementById("generateLinkBtn");
+  if (btn) btn.textContent = "Link Ready";
+
+  // Subscribe to commands
+  const es = new EventSource("https://ntfy.sh/" + roomId + "/sse");
+  es.onmessage = (ev) => {
+    try {
+      const envelope = JSON.parse(ev.data);
+      if (envelope.event === "message" && envelope.message) {
+        const cmd = JSON.parse(envelope.message);
+        if (cmd && cmd.action) handleRemoteCommand(cmd);
+      }
+    } catch (e) {}
+  };
+  es.onerror = () => {
+    if (statusEl) statusEl.textContent = "Relay reconnecting…";
+  };
+  es.onopen = () => {
+    if (statusEl) statusEl.textContent = "Ready — waiting for bot";
+  };
+}
+
+function wireForwarding() {
+  // Always show the status box (and STOP) on the remote page
+  const statusBox = document.getElementById("statusBox");
+  if (statusBox) statusBox.style.display = "block";
+  const stopBtn = document.getElementById("stopBtn");
+  if (stopBtn) stopBtn.style.display = "block";
+
+  // Presets
+  document.querySelectorAll("#milking button, #edging button, #chaotic button, #jitter button, #pot button, #special button").forEach(btn => {
+    if (btn.textContent.trim() === "★" || btn.textContent.trim() === "☆") {
+      btn.onclick = (e) => {
+        e.stopImmediatePropagation();
+        const name = btn.dataset.presetName || "";
+        const category = btn.dataset.presetCat || "milking";
+        if (name && window.sendCommand) window.sendCommand({action:"favorite", category, name});
+      };
+      return;
+    }
+    btn.onclick = (e) => {
+      e.stopImmediatePropagation();
+      const name = btn.textContent.trim();
+      let category = "milking";
+      if (btn.closest("#edging")) category = "edging";
+      else if (btn.closest("#chaotic")) category = "chaotic";
+      else if (btn.closest("#jitter")) category = "jitter";
+      else if (btn.closest("#pot")) category = "pot";
+      else if (btn.closest("#special")) category = "special";
+      if (window.sendCommand) window.sendCommand({action:"start", category, name});
+    };
+  });
+
+  // STOP
+  if (stopBtn) stopBtn.onclick = () => { if (window.sendCommand) window.sendCommand({action:"stop"}); };
+
+  // Sliders
+  const intensity = document.getElementById("intensity");
+  if (intensity) intensity.oninput = () => { if (window.sendCommand) window.sendCommand({action:"setIntensity", value:parseFloat(intensity.value)}); };
+  const edge = document.getElementById("edgeFrequency");
+  if (edge) edge.oninput = () => { if (window.sendCommand) window.sendCommand({action:"setEdgeFreq", value:parseInt(edge.value)}); };
+  const dead = document.getElementById("deadStopFreq");
+  if (dead) dead.oninput = () => { if (window.sendCommand) window.sendCommand({action:"setDeadStopFreq", value:parseInt(dead.value)}); };
+  const budget = document.getElementById("denialBudget");
+  if (budget) budget.oninput = () => { if (window.sendCommand) window.sendCommand({action:"setDenialBudget", value:parseInt(budget.value)}); };
+
+  // Personality
+  document.querySelectorAll(".personality-btn").forEach(btn => {
+    btn.onclick = () => { if (window.sendCommand) window.sendCommand({action:"setPersonality", value:btn.dataset.personality}); };
+  });
+
+  // Toggles
+  const map = {
+    autoDenialToggle: "autoDenial",
+    hideStopToggle: "hideStop",
+    smartDenialToggle: "smartDenial",
+    patternAwarenessToggle: "patternAwareness",
+    autoDirectorToggle: "autoDirector"
+  };
+  Object.entries(map).forEach(([id, name]) => {
+    const el = document.getElementById(id);
+    if (el) el.onclick = () => {
+      if (window.sendCommand) window.sendCommand({action:"toggle", name});
+      if (name === "hideStop") {
+        const sb = document.getElementById("stopBtn");
+        if (sb) {
+          const hidden = sb.style.display === "none";
+          sb.style.display = hidden ? "block" : "none";
+          el.textContent = hidden ? "Off" : "On";
+          el.style.background = hidden ? "" : "var(--accent)";
+        }
+      }
+    };
+  });
+  const theme = document.getElementById("themeToggle");
+  if (theme) theme.onclick = () => { if (window.sendCommand) window.sendCommand({action:"toggleTheme"}); };
+
+  const status = document.getElementById("controlStatus");
+  if (status) status.textContent = "Remote mode — controlling your session";
+}
+
+function flashControl(el) {
+  if (!el) return;
+  el.style.transition = "box-shadow 0.15s";
+  el.style.boxShadow = "0 0 0 3px var(--accent)";
+  setTimeout(() => { el.style.boxShadow = ""; }, 400);
+}
+
+function showBotActivity(msg) {
+  const statusEl = document.getElementById("controlStatus");
+  if (statusEl) {
+    statusEl.textContent = "Bot: " + msg;
+    statusEl.style.color = "var(--accent)";
+    setTimeout(() => {
+      statusEl.style.color = "";
+      statusEl.textContent = "Ready — waiting for bot";
+    }, 1200);
+  }
+}
+
+function handleRemoteCommand(cmd) {
+  if (!cmd || !cmd.action) return;
+
+  if (cmd.action === 'stop') {
+    stopAll();
+    showBotActivity("STOP");
+    flashControl(document.getElementById("stopBtn"));
+  } else if (cmd.action === 'start' && cmd.category && cmd.name) {
+    if (typeof startPattern === 'function') startPattern(cmd.category, cmd.name);
+    showBotActivity("Start: " + cmd.name);
+    flashControl(document.getElementById("statusBox"));
+  } else if (cmd.action === 'setIntensity' && typeof cmd.value === 'number') {
+    intensity = cmd.value;
+    const slider = document.getElementById("intensity");
+    const label = document.getElementById("intensityLabel");
+    if (slider) slider.value = intensity;
+    if (label) label.textContent = intensity < 0.8 ? "Gentle" : intensity > 1.2 ? "Intense" : "Normal";
+    localStorage.setItem("intensity", intensity);
+    flashControl(slider);
+    showBotActivity("Intensity " + intensity);
+  } else if (cmd.action === 'setDenialBudget' && typeof cmd.value === 'number') {
+    denialBudget = cmd.value;
+    const slider = document.getElementById("denialBudget");
+    const label = document.getElementById("denialBudgetLabel");
+    if (slider) slider.value = denialBudget;
+    if (label) label.textContent = denialBudget;
+    localStorage.setItem("denialBudget", denialBudget);
+    flashControl(slider);
+    showBotActivity("Denial Budget " + denialBudget);
+  } else if (cmd.action === 'setPersonality' && cmd.value) {
+    const btn = document.querySelector(`.personality-btn[data-personality="${cmd.value}"]`);
+    if (btn) btn.click();
+    flashControl(btn);
+    showBotActivity("Personality: " + cmd.value);
+  } else if (cmd.action === 'toggle' && cmd.name) {
+    const toggles = {
+      autoDenial: () => document.getElementById("autoDenialToggle"),
+      hideStop: () => document.getElementById("hideStopToggle"),
+      smartDenial: () => document.getElementById("smartDenialToggle"),
+      patternAwareness: () => document.getElementById("patternAwarenessToggle"),
+      autoDirector: () => document.getElementById("autoDirectorToggle")
+    };
+    const el = toggles[cmd.name] ? toggles[cmd.name]() : null;
+    if (el) el.click();
+    flashControl(el);
+    showBotActivity("Toggle " + cmd.name);
+  } else if (cmd.action === 'setDeadStopFreq' && typeof cmd.value === 'number') {
+    deadStopFreq = cmd.value;
+    const slider = document.getElementById("deadStopFreq");
+    const label = document.getElementById("deadStopLabel");
+    if (slider) slider.value = deadStopFreq;
+    if (label) label.textContent = deadStopFreq < 10 ? "Rare" : deadStopFreq > 40 ? "Frequent" : "Normal";
+    localStorage.setItem("deadStopFreq", deadStopFreq);
+    flashControl(slider);
+    showBotActivity("Dead Stop " + deadStopFreq + "%");
+  } else if (cmd.action === 'setEdgeFreq' && typeof cmd.value === 'number') {
+    edgeFrequency = cmd.value;
+    const slider = document.getElementById("edgeFrequency");
+    const label = document.getElementById("edgeFreqLabel");
+    if (slider) slider.value = edgeFrequency;
+    if (label) label.textContent = edgeFrequency === 0 ? "Default" : edgeFrequency < 30 ? "Rare" : edgeFrequency > 70 ? "Frequent" : "Normal";
+    localStorage.setItem("edgeFrequency", edgeFrequency);
+    flashControl(slider);
+    showBotActivity("Edge Freq " + edgeFrequency + "%");
+  } else if (cmd.action === 'favorite' && cmd.category && cmd.name) {
+    const idx = favorites.findIndex(f => f.name === cmd.name);
+    if (idx >= 0) favorites.splice(idx, 1);
+    else favorites.push({ cat: cmd.category, name: cmd.name });
+    saveFavorites();
+    // Update stars on main presets
+    document.querySelectorAll("#" + cmd.category + " button").forEach(btn => {
+      if (btn.textContent.trim() === "★" || btn.textContent.trim() === "☆") {
+        const wrap = btn.parentElement;
+        const nameBtn = wrap ? wrap.querySelector("button:not(.secondary)") : null;
+        if (nameBtn && nameBtn.textContent.trim() === cmd.name) {
+          btn.textContent = favorites.some(f => f.name === cmd.name) ? "★" : "☆";
+        }
+      }
+    });
+    // Force favorites section visible and flash it
+    const favCard = document.getElementById("favoritesCard");
+    if (favCard) {
+      favCard.style.display = favorites.length > 0 ? "block" : "none";
+      flashControl(favCard);
+    }
+    showBotActivity("★ Favorited: " + cmd.name);
+    // Keep a longer visible confirmation
+    const statusEl = document.getElementById("controlStatus");
+    if (statusEl) {
+      statusEl.textContent = "★ Bot favorited: " + cmd.name;
+      statusEl.style.color = "var(--accent)";
+      statusEl.style.fontWeight = "700";
+    }
+  } else if (cmd.action === 'toggleTheme') {
+    const el = document.getElementById("themeToggle");
+    if (el) el.click();
+    flashControl(el);
+    showBotActivity("Theme");
+  } else if (cmd.action === 'setAutoDirector') {
+    if (cmd.mood) {
+      const pbtn = document.querySelector(`.personality-btn[data-personality="${cmd.mood}"]`);
+      if (pbtn) pbtn.click();
+    }
+    if (cmd.enabled) startAutoDirector();
+    else stopAutoDirector(false);
+    flashControl(document.getElementById("autoDirectorToggle"));
+    showBotActivity("Auto-Director: " + (cmd.enabled ? "On" : "Off"));
+  } else if (cmd.action === 'ramp' && cmd.target && typeof cmd.to === 'number') {
+    smoothRampSlider(cmd.target, cmd.to, cmd.ms || 3000);
+    showBotActivity("Ramping " + cmd.target + " → " + cmd.to);
+  } else if (cmd.action === 'reset') {
+    resetFreshPage();
+    showBotActivity("Reset to defaults");
+  }
+}
+
+// === Smooth 60fps Slider Ramp + Built-in Auto-Director Mode ===
+const activeRamps = {};
+function smoothRampSlider(target, toVal, durationMs = 3000) {
+  const cfg = {
+    intensity: {
+      el: () => document.getElementById("intensity"),
+      get: () => intensity,
+      set: (v) => {
+        intensity = Math.max(0.5, Math.min(1.5, Math.round(v * 100) / 100));
+        const s = document.getElementById("intensity");
+        const l = document.getElementById("intensityLabel");
+        if (s) s.value = intensity;
+        if (l) l.textContent = intensity < 0.8 ? "Gentle" : intensity > 1.2 ? "Intense" : "Normal";
+        localStorage.setItem("intensity", intensity);
+      }
+    },
+    edgeFreq: {
+      el: () => document.getElementById("edgeFrequency"),
+      get: () => edgeFrequency,
+      set: (v) => {
+        edgeFrequency = Math.max(0, Math.min(100, Math.round(v)));
+        const s = document.getElementById("edgeFrequency");
+        const l = document.getElementById("edgeFreqLabel");
+        if (s) s.value = edgeFrequency;
+        if (l) l.textContent = edgeFrequency === 0 ? "Default" : edgeFrequency < 30 ? "Rare" : edgeFrequency > 70 ? "Frequent" : "Normal";
+        localStorage.setItem("edgeFrequency", edgeFrequency);
+      }
+    },
+    deadStopFreq: {
+      el: () => document.getElementById("deadStopFreq"),
+      get: () => deadStopFreq,
+      set: (v) => {
+        deadStopFreq = Math.max(0, Math.min(100, Math.round(v)));
+        const s = document.getElementById("deadStopFreq");
+        const l = document.getElementById("deadStopLabel");
+        if (s) s.value = deadStopFreq;
+        if (l) l.textContent = deadStopFreq < 10 ? "Rare" : deadStopFreq > 40 ? "Frequent" : "Normal";
+        localStorage.setItem("deadStopFreq", deadStopFreq);
+      }
+    }
+  }[target];
+  if (!cfg) return;
+  if (activeRamps[target]) cancelAnimationFrame(activeRamps[target]);
+  const fromVal = cfg.get();
+  const startTs = performance.now();
+  const dur = Math.max(200, durationMs);
+  flashControl(cfg.el());
+  function step(now) {
+    const t = Math.min(1, (now - startTs) / dur);
+    const eased = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+    cfg.set(fromVal + (toVal - fromVal) * eased);
+    if (t < 1) {
+      activeRamps[target] = requestAnimationFrame(step);
+    } else {
+      delete activeRamps[target];
+    }
+  }
+  activeRamps[target] = requestAnimationFrame(step);
+}
+
+function resetFreshPage() {
+  stopAutoDirector(false);
+  Object.keys(activeRamps).forEach(k => { cancelAnimationFrame(activeRamps[k]); delete activeRamps[k]; });
+  stopAll();
+  // Reset sliders
+  intensity = 1.0;
+  edgeFrequency = 50;
+  deadStopFreq = 18;
+  denialBudget = 8;
+  localStorage.setItem("intensity", intensity);
+  localStorage.setItem("edgeFrequency", edgeFrequency);
+  localStorage.setItem("deadStopFreq", deadStopFreq);
+  localStorage.setItem("denialBudget", denialBudget);
+  const iEl = document.getElementById("intensity"); if (iEl) iEl.value = 1;
+  const iLb = document.getElementById("intensityLabel"); if (iLb) iLb.textContent = "Normal";
+  const eEl = document.getElementById("edgeFrequency"); if (eEl) eEl.value = 50;
+  const eLb = document.getElementById("edgeFreqLabel"); if (eLb) eLb.textContent = "Normal";
+  const dEl = document.getElementById("deadStopFreq"); if (dEl) dEl.value = 18;
+  const dLb = document.getElementById("deadStopLabel"); if (dLb) dLb.textContent = "Normal";
+  const bEl = document.getElementById("denialBudget"); if (bEl) bEl.value = 8;
+  const bLb = document.getElementById("denialBudgetLabel"); if (bLb) bLb.textContent = "8";
+  // Reset toggles to Off
+  autoDenial = false; localStorage.setItem("autoDenial", false); updateAutoDenialUI();
+  hideStop = false; localStorage.setItem("hideStop", false); updateHideStopUI();
+  smartDenial = false; localStorage.setItem("smartDenial", false); updateSmartDenialUI();
+  patternAwareness = false; localStorage.setItem("patternAwareness", false); updatePatternAwarenessUI();
+  // Reset personality
+  const pBtn = document.querySelector('.personality-btn[data-personality="teasing"]');
+  if (pBtn) pBtn.click();
+}
+
+let autoDirectorOn = false;
+let autoDirectorTimer = null;
+const AD_PRESETS = {
+  milking: ["Slow Drain", "Classic Venus", "Deep Pull", "Tip Focus Milk", "Rolling Milk", "Finish Squeeze"],
+  edging: ["Build & Deny", "Peak Tease", "Long Edge", "Variable Edge", "Close Calls", "Hold the Edge"],
+  chaotic: ["Speed Chaos", "Dead Stop Chaos", "Range Chaos", "Burst Chaos", "Unpredictable", "Wild Mix"],
+  jitter: ["Micro Jitter", "Nervous Shake", "Tip Jitter", "Random Twitch", "Loss of Control", "Fine Tremor"],
+  pot: ["Sensitive Aftermath", "Short Cruel", "Overstim", "Gentle Torture", "Relentless", "Aftermath Pulse"],
+  special: ["Full Journey"]
+};
+const AD_PERSONALITIES = ["teasing", "cruel", "unpredictable", "gentle"];
+const AD_TOGGLES = ["autoDenialToggle", "smartDenialToggle", "patternAwarenessToggle", "hideStopToggle"];
+
+function updateAutoDirectorUI(statusText) {
+  const btn = document.getElementById("autoDirectorToggle");
+  const note = document.getElementById("autoDirectorNote");
+  if (btn) {
+    btn.textContent = autoDirectorOn ? "On" : "Off";
+    btn.style.background = autoDirectorOn ? "var(--accent)" : "";
+  }
+  if (note) {
+    note.textContent = statusText || (autoDirectorOn
+      ? "Running locally — actively directing presets, ramps, toggles & moods"
+      : "Off — runs locally in your browser (never sleeps) and actively switches presets, ramps sliders, flips toggles & moods");
+  }
+}
+
+function adPick(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
+
+function runAutoDirectorBeat() {
+  if (!autoDirectorOn) return;
+  if (autoDirectorTimer) { clearTimeout(autoDirectorTimer); autoDirectorTimer = null; }
+  let summary = "";
+  try {
+  const mood = adPick(["tease", "mean", "chaos", "ramp", "switch", "toggle", "journey"]);
+
+  if (mood === "tease") {
+    const p = document.querySelector('.personality-btn[data-personality="teasing"]');
+    if (p) { p.click(); flashControl(p); }
+    const targetI = adPick([0.6, 0.72, 0.85]);
+    smoothRampSlider("intensity", targetI, 2600);
+    smoothRampSlider("edgeFreq", Math.floor(55 + Math.random() * 25), 2200);
+    const cat = adPick(["milking", "edging"]);
+    const name = adPick(AD_PRESETS[cat]);
+    if (typeof startPattern === "function") startPattern(cat, name);
+    flashControl(document.getElementById("statusBox"));
+    summary = `Teasing — ramping to ${targetI} + ${name}`;
+  } else if (mood === "mean") {
+    const p = document.querySelector('.personality-btn[data-personality="cruel"]');
+    if (p) { p.click(); flashControl(p); }
+    const targetI = adPick([1.28, 1.4, 1.5]);
+    smoothRampSlider("intensity", targetI, 2400);
+    smoothRampSlider("edgeFreq", Math.floor(80 + Math.random() * 20), 2000);
+    smoothRampSlider("deadStopFreq", Math.floor(55 + Math.random() * 40), 2000);
+    denialBudget = Math.floor(12 + Math.random() * 9);
+    const bEl = document.getElementById("denialBudget"); if (bEl) { bEl.value = denialBudget; flashControl(bEl); }
+    const bLb = document.getElementById("denialBudgetLabel"); if (bLb) bLb.textContent = denialBudget;
+    localStorage.setItem("denialBudget", denialBudget);
+    const cat = adPick(["edging", "chaotic", "jitter"]);
+    const name = adPick(AD_PRESETS[cat]);
+    if (typeof startPattern === "function") startPattern(cat, name);
+    summary = `Cruel — cranking to ${targetI} + ${name}`;
+  } else if (mood === "chaos") {
+    const p = document.querySelector('.personality-btn[data-personality="unpredictable"]');
+    if (p) { p.click(); flashControl(p); }
+    const targetI = adPick([0.55, 0.9, 1.25, 1.5]);
+    smoothRampSlider("intensity", targetI, 1400);
+    smoothRampSlider("deadStopFreq", Math.floor(30 + Math.random() * 65), 1400);
+    const cat = adPick(["chaotic", "jitter"]);
+    const name = adPick(AD_PRESETS[cat]);
+    if (typeof startPattern === "function") startPattern(cat, name);
+    summary = `Unpredictable — ${name} @ ${targetI}`;
+  } else if (mood === "ramp") {
+    const targetI = Math.round((0.5 + Math.random() * 1.0) * 100) / 100;
+    const targetE = Math.floor(10 + Math.random() * 88);
+    smoothRampSlider("intensity", targetI, 3500);
+    smoothRampSlider("edgeFreq", targetE, 3500);
+    summary = `Smooth 60fps ramp → Intensity ${targetI}, Edge ${targetE}%`;
+  } else if (mood === "switch") {
+    const cat = adPick(["milking", "edging", "chaotic", "jitter", "pot"]);
+    const name = adPick(AD_PRESETS[cat]);
+    if (typeof startPattern === "function") startPattern(cat, name);
+    flashControl(document.getElementById("statusBox"));
+    summary = `Switched preset → ${name}`;
+  } else if (mood === "toggle") {
+    const tId = adPick(AD_TOGGLES);
+    const el = document.getElementById(tId);
+    if (el) { el.click(); flashControl(el); }
+    const pVal = adPick(AD_PERSONALITIES);
+    const p = document.querySelector(`.personality-btn[data-personality="${pVal}"]`);
+    if (p) { p.click(); flashControl(p); }
+    summary = `Flipped ${tId.replace("Toggle","")} + mood → ${pVal}`;
+  } else if (mood === "journey") {
+    if (typeof startPattern === "function") startPattern("special", "Full Journey");
+    const targetI = adPick([0.9, 1.15, 1.35]);
+    smoothRampSlider("intensity", targetI, 2500);
+    summary = `Full Journey @ Intensity ${targetI}`;
+  }
+
+  updateAutoDirectorUI("Active: " + summary);
+  } catch (err) {
+    console.error("Auto-Director beat error:", err);
+  } finally {
+    if (autoDirectorOn) {
+      const nextMs = Math.floor(6000 + Math.random() * 7500);
+      autoDirectorTimer = setTimeout(runAutoDirectorBeat, nextMs);
+    }
+  }
+}
+
+function startAutoDirector() {
+  if (autoDirectorOn) return;
+  autoDirectorOn = true;
+  updateAutoDirectorUI("Starting Auto-Director…");
+  runAutoDirectorBeat();
+}
+
+function stopAutoDirector(alsoStopDevice = false) {
+  autoDirectorOn = false;
+  if (autoDirectorTimer) { clearTimeout(autoDirectorTimer); autoDirectorTimer = null; }
+  // Always ensure STOP button is visible again when Auto-Director stops
+  if (hideStop) {
+    hideStop = false;
+    localStorage.setItem("hideStop", false);
+    if (typeof updateHideStopUI === "function") updateHideStopUI();
+  }
+  updateAutoDirectorUI();
+  if (alsoStopDevice && typeof stopAll === "function") stopAll();
+}
+
+const adBtn = document.getElementById("autoDirectorToggle");
+if (adBtn) {
+  adBtn.onclick = () => {
+    if (autoDirectorOn) stopAutoDirector(false);
+    else startAutoDirector();
+  };
+}
+
+const genBtn = document.getElementById("generateLinkBtn");
+if (genBtn) {
+  genBtn.onclick = () => setupRelay();
+}
+
+// Always start with fresh session controls on every page open/reload
+// (preserves vacuToken, favorites, and theme)
+resetFreshPage();
+
+// Cleanly stop Auto-Director if the tab closes
+window.addEventListener("pagehide", () => {
+  if (typeof stopAutoDirector === "function") stopAutoDirector(false);
+});
+
+if (controlRoom) setupRelay();
+
+</script>
+</body>
+</html>
